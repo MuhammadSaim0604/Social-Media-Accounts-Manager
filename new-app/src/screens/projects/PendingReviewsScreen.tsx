@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useCallback, useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -14,10 +14,18 @@ import { useProjectsStore } from "../../store/projects.store";
 import { RootStackParamList, Project } from "../../types";
 import Card from "../../components/common/Card";
 import Badge from "../../components/common/Badge";
+import SearchBar from "../../components/common/SearchBar";
+import FilterChips from "../../components/common/FilterChips";
 import EmptyState from "../../components/common/EmptyState";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+const STATUS_FILTERS = [
+  { label: "All", value: "all" },
+  { label: "Pending Review", value: "PENDING_REVIEW" },
+  { label: "Arranged", value: "SHOTS_ARRANGED" },
+];
 
 function ProjectRow({
   project,
@@ -36,7 +44,10 @@ function ProjectRow({
       <Card>
         <View className="flex-row items-start justify-between mb-2">
           <View className="flex-1">
-            <Text className="text-textPrimary font-semibold text-base" numberOfLines={1}>
+            <Text
+              className="text-textPrimary font-semibold text-base"
+              numberOfLines={1}
+            >
               {project.account?.name ?? "Unknown Account"}
             </Text>
             <Text className="text-textMuted text-xs mt-0.5">
@@ -68,6 +79,8 @@ export default function PendingReviewsScreen() {
   const navigation = useNavigation<Nav>();
   const { pendingProjects, isLoading, fetchPending, deleteProject } =
     useProjectsStore();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     fetchPending();
@@ -78,19 +91,66 @@ export default function PendingReviewsScreen() {
   function handleDelete(id: string) {
     Alert.alert("Delete Project", "Delete this project and all its shots?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => deleteProject(id) },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => deleteProject(id),
+      },
     ]);
   }
 
-  if (isLoading && pendingProjects.length === 0)
+  const uniqueAccounts = useMemo(() => {
+    const seen = new Map<string, string>();
+    pendingProjects.forEach((p) => {
+      if (p.account?.id && !seen.has(p.account.id)) {
+        seen.set(p.account.id, p.account.name);
+      }
+    });
+    return seen;
+  }, [pendingProjects]);
+
+  const accountFilters = useMemo(
+    () => [
+      { label: "All Accounts", value: "all" },
+      ...Array.from(uniqueAccounts.entries()).map(([id, name]) => ({
+        label: name,
+        value: id,
+      })),
+    ],
+    [uniqueAccounts]
+  );
+
+  const [accountFilter, setAccountFilter] = useState("all");
+
+  const filtered = useMemo(() => {
+    let list = pendingProjects;
+    if (statusFilter !== "all") {
+      list = list.filter((p) => p.status === statusFilter);
+    }
+    if (accountFilter !== "all") {
+      list = list.filter((p) => p.account?.id === accountFilter);
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.account?.name?.toLowerCase().includes(q) ||
+          p.account?.niche?.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [pendingProjects, statusFilter, accountFilter, search]);
+
+  if (isLoading && pendingProjects.length === 0) {
     return <LoadingSpinner message="Loading pending projects..." />;
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["bottom"]}>
       <FlatList
-        data={pendingProjects}
+        data={filtered}
         keyExtractor={(item) => item.id}
-        contentContainerClassName="px-4 pt-4 pb-8"
+        contentContainerClassName="px-4 pb-8 pt-2"
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
@@ -99,17 +159,44 @@ export default function PendingReviewsScreen() {
           />
         }
         ListHeaderComponent={
-          <Text className="text-textSecondary text-xs font-semibold uppercase tracking-widest mb-3">
-            {pendingProjects.length} pending{" "}
-            {pendingProjects.length === 1 ? "project" : "projects"}
-          </Text>
+          <View className="gap-2 mb-3">
+            <SearchBar
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search by account name..."
+            />
+            <FilterChips
+              options={STATUS_FILTERS}
+              selected={statusFilter}
+              onSelect={setStatusFilter}
+            />
+            {accountFilters.length > 2 && (
+              <FilterChips
+                options={accountFilters}
+                selected={accountFilter}
+                onSelect={setAccountFilter}
+              />
+            )}
+            <Text className="text-textSecondary text-xs font-semibold uppercase tracking-widest mt-1">
+              {filtered.length}{" "}
+              {filtered.length === 1 ? "project" : "projects"}
+            </Text>
+          </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            title="No pending projects"
-            subtitle="When n8n sends videos, they'll appear here for review"
-            icon="🎞"
-          />
+          search.length > 0 || statusFilter !== "all" || accountFilter !== "all" ? (
+            <EmptyState
+              title="No projects match"
+              subtitle="Try adjusting your search or filters"
+              icon="🔍"
+            />
+          ) : (
+            <EmptyState
+              title="No pending projects"
+              subtitle="When n8n sends videos, they'll appear here for review"
+              icon="🎞"
+            />
+          )
         }
         renderItem={({ item }) => (
           <ProjectRow

@@ -19,7 +19,7 @@ export default function LoginScreen() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [serverUrl, setServerUrl] = useState("http://192.168.1.1:3000");
+  const [serverUrl, setServerUrl] = useState("http://13.53.115.176:4000/api");
 
   async function handleSubmit() {
     if (!username.trim() || !password.trim()) {

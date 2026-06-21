@@ -5,12 +5,14 @@ import { videosApi } from "../api/endpoints/videos.api";
 
 interface ProjectsState {
   pendingProjects: Project[];
+  allProjects: Project[];
   selectedProject: Project | null;
   arrangedShots: Shot[];
   isLoading: boolean;
   isMerging: boolean;
   error: string | null;
   fetchPending: () => Promise<void>;
+  fetchAll: (params?: { status?: string; accountId?: string }) => Promise<void>;
   fetchProject: (id: string) => Promise<void>;
   setArrangedShots: (shots: Shot[]) => void;
   saveArrangement: (projectId: string) => Promise<void>;
@@ -22,6 +24,7 @@ interface ProjectsState {
 
 export const useProjectsStore = create<ProjectsState>((set, get) => ({
   pendingProjects: [],
+  allProjects: [],
   selectedProject: null,
   arrangedShots: [],
   isLoading: false,
@@ -36,6 +39,17 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
       set({ pendingProjects: res.data || [], isLoading: false });
     } catch (err: unknown) {
       set({ error: err instanceof Error ? err.message : "Failed to fetch", isLoading: false });
+    }
+  },
+
+  fetchAll: async (params) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await projectsApi.getAll(params);
+      if (!res.success) throw new Error(res.error);
+      set({ allProjects: res.data || [], isLoading: false });
+    } catch (err: unknown) {
+      set({ error: err instanceof Error ? err.message : "Failed to fetch projects", isLoading: false });
     }
   },
 
@@ -114,6 +128,7 @@ export const useProjectsStore = create<ProjectsState>((set, get) => ({
     await projectsApi.delete(id);
     set((state) => ({
       pendingProjects: state.pendingProjects.filter((p) => p.id !== id),
+      allProjects: state.allProjects.filter((p) => p.id !== id),
     }));
   },
 

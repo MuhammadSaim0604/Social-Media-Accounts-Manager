@@ -16,6 +16,8 @@ import PendingReviewsScreen from "../screens/projects/PendingReviewsScreen";
 import ProjectDetailScreen from "../screens/projects/ProjectDetailScreen";
 import ShotArrangementScreen from "../screens/projects/ShotArrangementScreen";
 import MergeConfirmScreen from "../screens/projects/MergeConfirmScreen";
+import AccountProjectsScreen from "../screens/projects/AccountProjectsScreen";
+import AllProjectsScreen from "../screens/projects/AllProjectsScreen";
 import VideoLibraryScreen from "../screens/videos/VideoLibraryScreen";
 import VideoDetailScreen from "../screens/videos/VideoDetailScreen";
 import LoadingScreen from "../screens/LoadingScreen";
@@ -38,7 +40,6 @@ export default function AppNavigator() {
           headerStyle: { backgroundColor: "#1a1a1a" },
           headerTintColor: "#f5f5f5",
           headerTitleStyle: { fontWeight: "700" },
-
           contentStyle: { backgroundColor: "#0f0f0f" },
           animation: "slide_from_right",
         }}
@@ -54,7 +55,7 @@ export default function AppNavigator() {
             <Stack.Screen
               name="Dashboard"
               component={DashboardScreen}
-              options={{ title: "ContentPro", headerShown: false }}
+              options={{ headerShown: false }}
             />
             <Stack.Screen
               name="AccountsList"
@@ -105,6 +106,20 @@ export default function AppNavigator() {
               name="MergeConfirm"
               component={MergeConfirmScreen}
               options={{ title: "Confirm Merge" }}
+            />
+            <Stack.Screen
+              name="AccountProjects"
+              component={AccountProjectsScreen}
+              options={({ route }) => ({
+                title: route.params.accountName
+                  ? `${route.params.accountName} — Projects`
+                  : "Account Projects",
+              })}
+            />
+            <Stack.Screen
+              name="AllProjects"
+              component={AllProjectsScreen}
+              options={{ title: "All Projects" }}
             />
             <Stack.Screen
               name="VideoLibrary"

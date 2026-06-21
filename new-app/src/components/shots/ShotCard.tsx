@@ -14,23 +14,23 @@ export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const videoRef = useRef<Video>(null);
 
-  async function togglePlay() {
-    if (!videoRef.current) return;
-    try {
-      const status = await videoRef.current.getStatusAsync();
-      if (status.isLoaded) {
-        if (status.isPlaying) {
-          await videoRef.current.pauseAsync();
-          setIsPlaying(false);
-        } else {
-          await videoRef.current.playAsync();
-          setIsPlaying(true);
-        }
-      }
-    } catch {
-      Alert.alert("Error", "Could not play video");
-    }
-  }
+  // async function togglePlay() {
+  //   if (!videoRef.current) return;
+  //   try {
+  //     const status = await videoRef.current.getStatusAsync();
+  //     if (status.isLoaded) {
+  //       if (status.isPlaying) {
+  //         await videoRef.current.pauseAsync();
+  //         setIsPlaying(false);
+  //       } else {
+  //         await videoRef.current.playAsync();
+  //         setIsPlaying(true);
+  //       }
+  //     }
+  //   } catch {
+  //     Alert.alert("Error", "Could not play video");
+  //   }
+  // }
 
   return (
     <Card>
@@ -51,6 +51,7 @@ export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
           source={{ uri: shot.videoUrl }}
           style={{ width: "100%", height: 180 }}
           resizeMode={ResizeMode.CONTAIN}
+          useNativeControls
           shouldPlay={false}
           isLooping={false}
           onPlaybackStatusUpdate={(status) => {
@@ -61,7 +62,7 @@ export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
         />
       </View>
 
-      <TouchableOpacity
+      {/* <TouchableOpacity
         onPress={togglePlay}
         activeOpacity={0.75}
         className="flex-row items-center justify-center gap-2 bg-surfaceHigh border border-border rounded-xl py-2.5"
@@ -69,7 +70,7 @@ export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
         <Text className="text-textPrimary text-sm font-medium">
           {isPlaying ? "⏸ Pause" : "▶ Play Shot"}
         </Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
     </Card>
   );
 }

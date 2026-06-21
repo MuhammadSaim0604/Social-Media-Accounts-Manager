@@ -41,6 +41,33 @@ function StatCard({ label, value, color, emoji, onPress }: StatCardProps) {
   );
 }
 
+const QUICK_ACTIONS = [
+  {
+    emoji: "📱",
+    label: "Manage Accounts",
+    sub: "Create and view social media accounts",
+    screen: "AccountsList" as const,
+  },
+  {
+    emoji: "📂",
+    label: "All Projects",
+    sub: "Browse, search and filter every project",
+    screen: "AllProjects" as const,
+  },
+  {
+    emoji: "⏳",
+    label: "Pending Reviews",
+    sub: "Review and arrange shot videos",
+    screen: "PendingReviews" as const,
+  },
+  {
+    emoji: "🎬",
+    label: "Video Library",
+    sub: "View merged videos & track uploads",
+    screen: "VideoLibrary" as const,
+  },
+];
+
 export default function DashboardScreen() {
   const navigation = useNavigation<Nav>();
   const { user, logout } = useAuthStore();
@@ -140,26 +167,7 @@ export default function DashboardScreen() {
               Quick Actions
             </Text>
             <View className="gap-3">
-              {[
-                {
-                  emoji: "📱",
-                  label: "Manage Accounts",
-                  sub: "Create and view social media accounts",
-                  screen: "AccountsList" as const,
-                },
-                {
-                  emoji: "⏳",
-                  label: "Pending Reviews",
-                  sub: "Review and arrange shot videos",
-                  screen: "PendingReviews" as const,
-                },
-                {
-                  emoji: "🎬",
-                  label: "Video Library",
-                  sub: "View merged videos & track uploads",
-                  screen: "VideoLibrary" as const,
-                },
-              ].map((item) => (
+              {QUICK_ACTIONS.map((item) => (
                 <TouchableOpacity
                   key={item.screen}
                   onPress={() => navigation.navigate(item.screen)}

@@ -25,19 +25,19 @@ function DraggableShotCard({
   const videoRef = useRef<Video>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  async function togglePlay() {
-    if (!videoRef.current) return;
-    try {
-      const status = await videoRef.current.getStatusAsync();
-      if (status.isLoaded) {
-        if (status.isPlaying) {
-          await videoRef.current.pauseAsync();
-        } else {
-          await videoRef.current.playAsync();
-        }
-      }
-    } catch {}
-  }
+  // async function togglePlay() {
+  //   if (!videoRef.current) return;
+  //   try {
+  //     const status = await videoRef.current.getStatusAsync();
+  //     if (status.isLoaded) {
+  //       if (status.isPlaying) {
+  //         await videoRef.current.pauseAsync();
+  //       } else {
+  //         await videoRef.current.playAsync();
+  //       }
+  //     }
+  //   } catch {}
+  // }
 
   return (
     <ScaleDecorator activeScale={1.02}>
@@ -71,16 +71,17 @@ function DraggableShotCard({
           </View>
         </TouchableOpacity>
 
-        <View className="p-4">
+        <View className="p-4 ">
           <View
             className="rounded-xl overflow-hidden bg-surfaceHigh mb-3"
-            style={{ height: 180 }}
+            style={{ height: 200 }}
           >
             <Video
               ref={videoRef}
               source={{ uri: item.videoUrl }}
-              style={{ width: "100%", height: 180 }}
+              style={{ width: "100%", height: 200 }}
               resizeMode={ResizeMode.CONTAIN}
+              useNativeControls
               shouldPlay={false}
               isLooping={false}
               onPlaybackStatusUpdate={(status) => {
@@ -89,7 +90,7 @@ function DraggableShotCard({
             />
           </View>
 
-          <TouchableOpacity
+          {/* <TouchableOpacity
             onPress={togglePlay}
             activeOpacity={0.75}
             className="flex-row items-center justify-center gap-2 bg-surfaceHigh border border-border rounded-xl py-2.5"
@@ -97,7 +98,7 @@ function DraggableShotCard({
             <Text className="text-textPrimary text-sm font-medium">
               {isPlaying ? "⏸ Pause" : "▶ Play Shot"}
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
       </View>
     </ScaleDecorator>

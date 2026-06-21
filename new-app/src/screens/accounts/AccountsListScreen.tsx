@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from "react";
+import React, { useEffect, useCallback, useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { useAccountsStore } from "../../store/accounts.store";
 import { RootStackParamList, SocialMediaAccount } from "../../types";
 import Card from "../../components/common/Card";
 import Button from "../../components/common/Button";
+import SearchBar from "../../components/common/SearchBar";
 import EmptyState from "../../components/common/EmptyState";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
@@ -73,6 +74,7 @@ export default function AccountsListScreen() {
   const navigation = useNavigation<Nav>();
   const { accounts, isLoading, fetchAccounts, deleteAccount } =
     useAccountsStore();
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetchAccounts();
@@ -96,14 +98,27 @@ export default function AccountsListScreen() {
     [deleteAccount]
   );
 
-  if (isLoading && accounts.length === 0) return <LoadingSpinner message="Loading accounts..." />;
+  const filtered = useMemo(() => {
+    if (!search.trim()) return accounts;
+    const q = search.trim().toLowerCase();
+    return accounts.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.niche.toLowerCase().includes(q) ||
+        (a.description?.toLowerCase().includes(q) ?? false)
+    );
+  }, [accounts, search]);
+
+  if (isLoading && accounts.length === 0) {
+    return <LoadingSpinner message="Loading accounts..." />;
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["bottom"]}>
       <FlatList
-        data={accounts}
+        data={filtered}
         keyExtractor={(item) => item.id}
-        contentContainerClassName="px-4 pt-4 pb-24"
+        contentContainerClassName="px-4 pb-24 pt-2"
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
@@ -111,12 +126,34 @@ export default function AccountsListScreen() {
             tintColor="#6c63ff"
           />
         }
+        ListHeaderComponent={
+          <View className="mb-3 mt-2">
+            <SearchBar
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search accounts by name or niche..."
+            />
+            {search.length > 0 && (
+              <Text className="text-textMuted text-xs mt-2 px-1">
+                {filtered.length} of {accounts.length} accounts
+              </Text>
+            )}
+          </View>
+        }
         ListEmptyComponent={
-          <EmptyState
-            title="No accounts yet"
-            subtitle="Create your first social media account to get started"
-            icon="📱"
-          />
+          search.length > 0 ? (
+            <EmptyState
+              title="No accounts match"
+              subtitle={`No results for "${search}"`}
+              icon="🔍"
+            />
+          ) : (
+            <EmptyState
+              title="No accounts yet"
+              subtitle="Create your first social media account to get started"
+              icon="📱"
+            />
+          )
         }
         renderItem={({ item }) => (
           <AccountRow

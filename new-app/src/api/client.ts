@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const BASE_URL = "http://192.168.100.72:3000/api";
+const BASE_URL = "http://13.53.115.176:4000/api";
 
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,

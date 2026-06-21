@@ -126,4 +126,6 @@ export type RootStackParamList = {
   MergeConfirm: { projectId: string };
   VideoLibrary: undefined;
   VideoDetail: { projectId: string };
+  AccountProjects: { accountId: string; accountName?: string };
+  AllProjects: undefined;
 };
