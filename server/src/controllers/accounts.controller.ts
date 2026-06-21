@@ -1,6 +1,6 @@
 import { Response } from "express";
 import { v4 as uuidv4 } from "uuid";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse, CreateAccountBody, UpdateAccountBody } from "../types";
 
 export async function getAccounts(
@@ -23,7 +23,7 @@ export async function getAccount(
   res: Response<ApiResponse>
 ): Promise<void> {
   const account = await prisma.socialMediaAccount.findFirst({
-    where: { id: req.params.id, userId: req.user!.userId },
+    where: { id: req.params.id as string, userId: req.user!.userId },
     include: {
       platforms: true,
       _count: { select: { projects: true } },
@@ -76,7 +76,7 @@ export async function updateAccount(
   const { name, niche, description } = req.body as UpdateAccountBody;
 
   const existing = await prisma.socialMediaAccount.findFirst({
-    where: { id: req.params.id, userId: req.user!.userId },
+    where: { id: req.params.id as string, userId: req.user!.userId },
   });
 
   if (!existing) {
@@ -85,7 +85,7 @@ export async function updateAccount(
   }
 
   const updated = await prisma.socialMediaAccount.update({
-    where: { id: req.params.id },
+    where: { id: req.params.id as string },
     data: {
       ...(name && { name }),
       ...(niche && { niche }),
@@ -101,7 +101,7 @@ export async function deleteAccount(
   res: Response<ApiResponse>
 ): Promise<void> {
   const existing = await prisma.socialMediaAccount.findFirst({
-    where: { id: req.params.id, userId: req.user!.userId },
+    where: { id: req.params.id as string, userId: req.user!.userId },
   });
 
   if (!existing) {
@@ -109,6 +109,6 @@ export async function deleteAccount(
     return;
   }
 
-  await prisma.socialMediaAccount.delete({ where: { id: req.params.id } });
+  await prisma.socialMediaAccount.delete({ where: { id: req.params.id as string } });
   res.json({ success: true, message: "Account deleted" });
 }

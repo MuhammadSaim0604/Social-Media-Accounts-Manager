@@ -37,7 +37,7 @@ export default function MergeConfirmScreen() {
     clearError();
     try {
       await requestMerge(projectId);
-      const stop = pollMergeStatus(projectId, (project: Project) => {
+      const stop = pollMergeStatus(projectId, (_project: Project) => {
         Alert.alert(
           "Merge Complete! 🎉",
           "Your video has been merged successfully.",

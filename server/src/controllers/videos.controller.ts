@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse } from "../types";
 import { mergeVideos } from "../services/merge.service";
 
@@ -37,7 +37,7 @@ export async function getMergedVideo(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
       status: { in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"] },
     },
@@ -62,7 +62,7 @@ export async function requestMerge(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
     },
     include: { shots: { orderBy: { position: "asc" } } },
@@ -116,7 +116,7 @@ export async function getMergeStatus(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
     },
     select: {
@@ -144,7 +144,7 @@ export async function addUploadRecord(
 
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
     },
     include: {
@@ -195,7 +195,7 @@ export async function removeUploadRecord(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
     },
   });
@@ -208,7 +208,7 @@ export async function removeUploadRecord(
   await prisma.uploadRecord.deleteMany({
     where: {
       projectId: project.id,
-      platformAccountId: req.params.platformId,
+      platformAccountId: req.params.platformId as string,
     },
   });
 

@@ -18,7 +18,7 @@ interface AccountsState {
   clearError: () => void;
 }
 
-export const useAccountsStore = create<AccountsState>((set, get) => ({
+export const useAccountsStore = create<AccountsState>((set) => ({
   accounts: [],
   selectedAccount: null,
   isLoading: false,

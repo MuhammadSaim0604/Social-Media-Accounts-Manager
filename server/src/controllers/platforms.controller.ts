@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse, CreatePlatformBody, UpdatePlatformBody } from "../types";
 
 async function verifyAccountOwnership(
@@ -17,7 +17,7 @@ export async function getPlatforms(
   res: Response<ApiResponse>
 ): Promise<void> {
   const owned = await verifyAccountOwnership(
-    req.params.accountId,
+    req.params.accountId as string,
     req.user!.userId
   );
   if (!owned) {
@@ -26,7 +26,7 @@ export async function getPlatforms(
   }
 
   const platforms = await prisma.platformAccount.findMany({
-    where: { socialMediaAccountId: req.params.accountId },
+    where: { socialMediaAccountId: req.params.accountId as string },
     orderBy: { createdAt: "asc" },
   });
   res.json({ success: true, data: platforms });
@@ -37,7 +37,7 @@ export async function addPlatform(
   res: Response<ApiResponse>
 ): Promise<void> {
   const owned = await verifyAccountOwnership(
-    req.params.accountId,
+    req.params.accountId as string,
     req.user!.userId
   );
   if (!owned) {
@@ -54,7 +54,7 @@ export async function addPlatform(
 
   const created = await prisma.platformAccount.create({
     data: {
-      socialMediaAccountId: req.params.accountId,
+      socialMediaAccountId: req.params.accountId as string,
       platform,
       username: username || "",
       credentialsJson: JSON.stringify(credentials || {}),
@@ -69,7 +69,7 @@ export async function updatePlatform(
   res: Response<ApiResponse>
 ): Promise<void> {
   const owned = await verifyAccountOwnership(
-    req.params.accountId,
+    req.params.accountId as string,
     req.user!.userId
   );
   if (!owned) {
@@ -80,7 +80,7 @@ export async function updatePlatform(
   const { username, credentials } = req.body as UpdatePlatformBody;
 
   const updated = await prisma.platformAccount.update({
-    where: { id: req.params.platformId },
+    where: { id: req.params.platformId as string },
     data: {
       ...(username !== undefined && { username }),
       ...(credentials !== undefined && {
@@ -97,7 +97,7 @@ export async function deletePlatform(
   res: Response<ApiResponse>
 ): Promise<void> {
   const owned = await verifyAccountOwnership(
-    req.params.accountId,
+    req.params.accountId as string,
     req.user!.userId
   );
   if (!owned) {
@@ -105,6 +105,6 @@ export async function deletePlatform(
     return;
   }
 
-  await prisma.platformAccount.delete({ where: { id: req.params.platformId } });
+  await prisma.platformAccount.delete({ where: { id: req.params.platformId as string } });
   res.json({ success: true, message: "Platform deleted" });
 }

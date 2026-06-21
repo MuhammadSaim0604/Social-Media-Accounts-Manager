@@ -9,8 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useRoute, RouteProp } from "@react-navigation/native";
 import { Video, ResizeMode } from "expo-av";
 import * as MediaLibrary from "expo-media-library";
 import * as FileSystem from "expo-file-system/legacy";
@@ -22,7 +21,6 @@ import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, "VideoDetail">;
 
 const PLATFORM_ICONS: Record<string, string> = {
@@ -35,12 +33,11 @@ const PLATFORM_ICONS: Record<string, string> = {
 };
 
 export default function VideoDetailScreen() {
-  const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const { projectId } = route.params;
   const { selectedVideo, isLoading, fetchMergedVideo, markUploaded, unmarkUploaded } =
     useVideosStore();
-  const { isMerging, pollMergeStatus } = useProjectsStore();
+  const { pollMergeStatus } = useProjectsStore();
 
   const [isSaving, setIsSaving] = useState(false);
   const [isPolling, setIsPolling] = useState(false);
@@ -182,9 +179,8 @@ export default function VideoDetailScreen() {
                       activeOpacity={0.75}
                     >
                       <Card
-                        className={`flex-row items-center gap-3 ${
-                          uploaded ? "border-success/40 bg-success/5" : ""
-                        }`}
+                        className={`flex-row items-center gap-3 ${uploaded ? "border-success/40 bg-success/5" : ""
+                          }`}
                       >
                         <Text className="text-xl">
                           {PLATFORM_ICONS[p.platform] || "🌐"}
@@ -200,11 +196,10 @@ export default function VideoDetailScreen() {
                           ) : null}
                         </View>
                         <View
-                          className={`w-6 h-6 rounded-full border-2 items-center justify-center ${
-                            uploaded
+                          className={`w-6 h-6 rounded-full border-2 items-center justify-center ${uploaded
                               ? "bg-success border-success"
                               : "border-border"
-                          }`}
+                            }`}
                         >
                           {uploaded && (
                             <Text className="text-white text-xs font-bold">

@@ -12,7 +12,6 @@ interface ShotCardProps {
 
 export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const videoRef = useRef<Video>(null);
 
   async function togglePlay() {
@@ -54,8 +53,6 @@ export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
           resizeMode={ResizeMode.CONTAIN}
           shouldPlay={false}
           isLooping={false}
-          onLoadStart={() => setIsLoading(true)}
-          onLoad={() => setIsLoading(false)}
           onPlaybackStatusUpdate={(status) => {
             if (status.isLoaded) {
               setIsPlaying(status.isPlaying);

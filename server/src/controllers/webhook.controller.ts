@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 import { ApiResponse, WebhookPayload } from "../types";
 
 export async function handleWebhook(
   req: Request,
   res: Response<ApiResponse>
 ): Promise<void> {
-  const { webhookToken } = req.params;
+  const webhookToken = req.params.webhookToken as string;
   const body = req.body as WebhookPayload;
 
   const account = await prisma.socialMediaAccount.findUnique({

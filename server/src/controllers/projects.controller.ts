@@ -1,5 +1,5 @@
 import { Response } from "express";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse, ReorderShotsBody } from "../types";
 
 export async function getProjects(
@@ -66,7 +66,7 @@ export async function getProject(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.id,
+      id: req.params.id as string,
       account: { userId: req.user!.userId },
     },
     include: {
@@ -110,7 +110,7 @@ export async function reorderShots(
 
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.projectId,
+      id: req.params.projectId as string,
       account: { userId: req.user!.userId },
     },
   });
@@ -130,7 +130,7 @@ export async function reorderShots(
   );
 
   await prisma.project.update({
-    where: { id: req.params.projectId },
+    where: { id: req.params.projectId as string },
     data: { status: "SHOTS_ARRANGED" },
   });
 
@@ -143,7 +143,7 @@ export async function deleteProject(
 ): Promise<void> {
   const project = await prisma.project.findFirst({
     where: {
-      id: req.params.id,
+      id: req.params.id as string,
       account: { userId: req.user!.userId },
     },
   });
@@ -153,6 +153,6 @@ export async function deleteProject(
     return;
   }
 
-  await prisma.project.delete({ where: { id: req.params.id } });
+  await prisma.project.delete({ where: { id: req.params.id as string } });
   res.json({ success: true, message: "Project deleted" });
 }

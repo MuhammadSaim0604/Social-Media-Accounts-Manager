@@ -3,7 +3,7 @@ import fsp from "fs/promises";
 import path from "path";
 import axios from "axios";
 import ffmpeg from "fluent-ffmpeg";
-import { prisma } from "../index";
+import { prisma } from "../lib/prisma";
 
 const UPLOADS_DIR = path.join(__dirname, "../../uploads");
 

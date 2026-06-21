@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import path from "path";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./lib/prisma";
 
 import authRoutes from "./routes/auth.routes";
 import accountRoutes from "./routes/accounts.routes";
@@ -13,8 +13,6 @@ import videoRoutes from "./routes/videos.routes";
 import webhookRoutes from "./routes/webhook.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import { errorHandler } from "./middleware/errorHandler";
-
-export const prisma = new PrismaClient();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -40,7 +38,7 @@ app.get("/api/health", (_req, res) => {
 
 app.use(errorHandler);
 
-async function main() {
+async function main(): Promise<void> {
   await prisma.$connect();
   console.log("[DB] Connected to SQLite via Prisma");
 
