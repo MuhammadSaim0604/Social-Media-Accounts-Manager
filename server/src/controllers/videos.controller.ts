@@ -1,0 +1,225 @@
+import { Response } from "express";
+import { prisma } from "../index";
+import { AuthRequest, ApiResponse } from "../types";
+import { mergeVideos } from "../services/merge.service";
+
+export async function getMergedVideos(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const userAccounts = await prisma.socialMediaAccount.findMany({
+    where: { userId: req.user!.userId },
+    select: { id: true },
+  });
+  const accountIds = userAccounts.map((a) => a.id);
+
+  const videos = await prisma.project.findMany({
+    where: {
+      socialMediaAccountId: { in: accountIds },
+      status: {
+        in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"],
+      },
+    },
+    include: {
+      account: { select: { id: true, name: true, niche: true } },
+      uploadRecords: { include: { platformAccount: true } },
+      _count: { select: { shots: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  res.json({ success: true, data: videos });
+}
+
+export async function getMergedVideo(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: req.params.projectId,
+      account: { userId: req.user!.userId },
+      status: { in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"] },
+    },
+    include: {
+      account: { select: { id: true, name: true, niche: true, platforms: true } },
+      uploadRecords: { include: { platformAccount: true } },
+      shots: { orderBy: { position: "asc" } },
+    },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Merged video not found" });
+    return;
+  }
+
+  res.json({ success: true, data: project });
+}
+
+export async function requestMerge(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: req.params.projectId,
+      account: { userId: req.user!.userId },
+    },
+    include: { shots: { orderBy: { position: "asc" } } },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Project not found" });
+    return;
+  }
+
+  if (
+    !["PENDING_REVIEW", "SHOTS_ARRANGED"].includes(project.status)
+  ) {
+    res
+      .status(400)
+      .json({ success: false, error: `Cannot merge project in status: ${project.status}` });
+    return;
+  }
+
+  if (project.shots.length === 0) {
+    res.status(400).json({ success: false, error: "No shots to merge" });
+    return;
+  }
+
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { status: "MERGING" },
+  });
+
+  res.json({
+    success: true,
+    message: "Merge started. Check status for completion.",
+  });
+
+  mergeVideos(project.id, project.shots.map((s) => s.videoUrl)).catch(
+    (err) => {
+      console.error("[Merge Error]", err);
+      prisma.project
+        .update({
+          where: { id: project.id },
+          data: { status: "SHOTS_ARRANGED" },
+        })
+        .catch(console.error);
+    }
+  );
+}
+
+export async function getMergeStatus(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: req.params.projectId,
+      account: { userId: req.user!.userId },
+    },
+    select: {
+      id: true,
+      status: true,
+      mergedVideoUrl: true,
+      mergedVideoDuration: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Project not found" });
+    return;
+  }
+
+  res.json({ success: true, data: project });
+}
+
+export async function addUploadRecord(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const { platformAccountId } = req.body as { platformAccountId: string };
+
+  const project = await prisma.project.findFirst({
+    where: {
+      id: req.params.projectId,
+      account: { userId: req.user!.userId },
+    },
+    include: {
+      account: { include: { platforms: true } },
+      uploadRecords: true,
+    },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Project not found" });
+    return;
+  }
+
+  if (!["MERGED", "UPLOADING", "FULLY_UPLOADED"].includes(project.status)) {
+    res.status(400).json({ success: false, error: "Video not yet merged" });
+    return;
+  }
+
+  await prisma.uploadRecord.upsert({
+    where: {
+      projectId_platformAccountId: {
+        projectId: project.id,
+        platformAccountId,
+      },
+    },
+    create: { projectId: project.id, platformAccountId },
+    update: { uploadedAt: new Date() },
+  });
+
+  const allPlatformIds = project.account.platforms.map((p) => p.id);
+  const uploadedIds = [
+    ...project.uploadRecords.map((r) => r.platformAccountId),
+    platformAccountId,
+  ];
+  const allUploaded = allPlatformIds.every((id) => uploadedIds.includes(id));
+
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { status: allUploaded ? "FULLY_UPLOADED" : "UPLOADING" },
+  });
+
+  res.json({ success: true, message: "Upload recorded" });
+}
+
+export async function removeUploadRecord(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: req.params.projectId,
+      account: { userId: req.user!.userId },
+    },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Project not found" });
+    return;
+  }
+
+  await prisma.uploadRecord.deleteMany({
+    where: {
+      projectId: project.id,
+      platformAccountId: req.params.platformId,
+    },
+  });
+
+  const remaining = await prisma.uploadRecord.count({
+    where: { projectId: project.id },
+  });
+
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { status: remaining > 0 ? "UPLOADING" : "MERGED" },
+  });
+
+  res.json({ success: true, message: "Upload record removed" });
+}

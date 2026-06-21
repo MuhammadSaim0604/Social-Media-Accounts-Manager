@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String               @id @default(cuid())
+  username     String               @unique
+  passwordHash String
+  createdAt    DateTime             @default(now())
+  accounts     SocialMediaAccount[]
+}
+
+model SocialMediaAccount {
+  id            String            @id @default(cuid())
+  userId        String
+  name          String
+  niche         String
+  description   String            @default("")
+  webhookToken  String            @unique
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platforms     PlatformAccount[]
+  projects      Project[]
+}
+
+model PlatformAccount {
+  id                 String             @id @default(cuid())
+  socialMediaAccountId String
+  platform           String
+  username           String             @default("")
+  credentialsJson    String             @default("{}")
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  account            SocialMediaAccount @relation(fields: [socialMediaAccountId], references: [id], onDelete: Cascade)
+  uploadRecords      UploadRecord[]
+}
+
+model Project {
+  id                   String             @id @default(cuid())
+  socialMediaAccountId String
+  status               String             @default("PENDING_REVIEW")
+  mergedVideoPath      String             @default("")
+  mergedVideoUrl       String             @default("")
+  mergedVideoDuration  Float              @default(0)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  account              SocialMediaAccount @relation(fields: [socialMediaAccountId], references: [id], onDelete: Cascade)
+  shots                Shot[]
+  uploadRecords        UploadRecord[]
+}
+
+model Shot {
+  id        String   @id @default(cuid())
+  projectId String
+  videoUrl  String
+  position  Int
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model UploadRecord {
+  id                String          @id @default(cuid())
+  projectId         String
+  platformAccountId String
+  uploadedAt        DateTime        @default(now())
+  project           Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  platformAccount   PlatformAccount @relation(fields: [platformAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, platformAccountId])
+}
