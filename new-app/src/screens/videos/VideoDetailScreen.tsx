@@ -113,6 +113,7 @@ export default function VideoDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerClassName="pb-10"
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isLoading}

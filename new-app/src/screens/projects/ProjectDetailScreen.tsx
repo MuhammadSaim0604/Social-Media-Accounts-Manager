@@ -46,6 +46,7 @@ export default function ProjectDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-4 py-4 pb-10"
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isLoading}

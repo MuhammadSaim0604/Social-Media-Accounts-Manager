@@ -86,6 +86,7 @@ export default function DashboardScreen() {
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-4 py-4"
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isLoading}

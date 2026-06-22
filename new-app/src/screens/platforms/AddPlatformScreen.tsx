@@ -64,7 +64,7 @@ export default function AddPlatformScreen() {
         className="flex-1"
         behavior={RNPlatform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView className="flex-1" contentContainerClassName="px-4 py-6" keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerClassName="px-4 py-6" keyboardShouldPersistTaps="handled">
           <Text className="text-textSecondary text-xs font-semibold uppercase tracking-widest mb-3">
             Select Platform
           </Text>

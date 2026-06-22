@@ -60,6 +60,7 @@ export default function MergeConfirmScreen() {
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["bottom"]}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="px-4 py-6 pb-10"
       >

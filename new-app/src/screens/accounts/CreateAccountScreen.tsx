@@ -48,6 +48,7 @@ export default function CreateAccountScreen() {
       >
         <ScrollView
           className="flex-1"
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="px-4 py-6"
           keyboardShouldPersistTaps="handled"
         >

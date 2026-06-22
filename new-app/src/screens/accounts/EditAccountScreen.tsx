@@ -50,7 +50,7 @@ export default function EditAccountScreen() {
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["bottom"]}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView className="flex-1" contentContainerClassName="px-4 py-6" keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerClassName="px-4 py-6" keyboardShouldPersistTaps="handled">
           <Input label="Account Name *" value={name} onChangeText={setName} placeholder="e.g. Orange Cat Channel" />
           <Input label="Niche *" value={niche} onChangeText={setNiche} placeholder="e.g. AI Cat Stories" />
           <Input
