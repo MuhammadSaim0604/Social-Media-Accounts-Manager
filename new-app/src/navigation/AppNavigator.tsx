@@ -3,6 +3,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useAuthStore } from "../store/auth.store";
 import { useVideoCacheStore } from "../store/videoCache.store";
+import { ensureSamDirs, SAM_BASE_DIR } from "../utils/samStorage";
 import { RootStackParamList } from "../types";
 
 import LoginScreen from "../screens/auth/LoginScreen";
@@ -37,7 +38,7 @@ export default function AppNavigator() {
 
   useEffect(() => {
     if (user) {
-      rehydrate();
+      ensureSamDirs().then(() => rehydrate()).catch(() => rehydrate());
     }
   }, [user]);
 

@@ -1,4 +1,10 @@
-import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
+import {
+  Platform,
+  PermissionsAndroid,
+  Alert,
+  Linking,
+  AppState,
+} from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 
@@ -12,29 +18,48 @@ export const SAM_CACHE_DIR = `${SAM_BASE_DIR}cache/`;
 export const SAM_SHOTS_DIR = `${SAM_BASE_DIR}shots/`;
 export const SAM_MERGED_UPLOADED_DIR = `${SAM_BASE_DIR}merged_uploaded/`;
 
-export const ALL_SAM_DIRS = [SAM_BASE_DIR, SAM_CACHE_DIR, SAM_SHOTS_DIR, SAM_MERGED_UPLOADED_DIR];
+export const ALL_SAM_DIRS = [
+  SAM_BASE_DIR,
+  SAM_CACHE_DIR,
+  SAM_SHOTS_DIR,
+  SAM_MERGED_UPLOADED_DIR,
+];
 
-let _permissionGranted: boolean | null = null;
+let _permissionGranted = false;
+let _inflight: Promise<boolean> | null = null;
 
-export async function requestStoragePermission(): Promise<boolean> {
+async function _checkManagePermission(): Promise<boolean> {
+  try {
+    return await PermissionsAndroid.check(
+      "android.permission.MANAGE_EXTERNAL_STORAGE" as any,
+    );
+  } catch {
+    return false;
+  }
+}
+function _waitForForeground(): Promise<void> {
+  return new Promise((resolve) => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        sub.remove();
+        resolve();
+      }
+    });
+  });
+}
+async function _doRequest(): Promise<boolean> {
   if (!IS_ANDROID) return true;
-  if (_permissionGranted === true) return true;
 
   const apiLevel = typeof Platform.Version === "number" ? Platform.Version : 0;
 
   if (apiLevel >= 30) {
-    const alreadyGranted = await PermissionsAndroid.check(
-      "android.permission.MANAGE_EXTERNAL_STORAGE" as any
-    );
-    if (alreadyGranted) {
-      _permissionGranted = true;
-      return true;
-    }
+    const alreadyGranted = await _checkManagePermission();
+    if (alreadyGranted) return true;
 
     return new Promise((resolve) => {
       Alert.alert(
         "Storage Permission Required",
-        "ContentPro needs \"All Files Access\" to save videos to the SAM folder on your device.\n\nTap \"Open Settings\", then enable \"Allow access to manage all files\".",
+        'ContentPro needs "All Files Access" to save videos to the SAM folder.\n\nTap "Open Settings", then enable "Allow access to manage all files".',
         [
           {
             text: "Cancel",
@@ -44,77 +69,109 @@ export async function requestStoragePermission(): Promise<boolean> {
           {
             text: "Open Settings",
             onPress: async () => {
+              let usedLinking = false;
               try {
                 await IntentLauncher.startActivityAsync(
                   "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
-                  { data: "package:com.contentpro.app" }
+                  { data: "package:com.contentpro.app" },
                 );
               } catch {
-                await Linking.openSettings();
+                usedLinking = true;
+                Linking.openSettings();
               }
-              const grantedNow = await PermissionsAndroid.check(
-                "android.permission.MANAGE_EXTERNAL_STORAGE" as any
-              );
-              if (grantedNow) _permissionGranted = true;
-              resolve(grantedNow);
+
+              if (usedLinking) {
+                await _waitForForeground();
+              }
+              const granted = await _checkManagePermission();
+              resolve(granted);
             },
           },
-        ]
+        ],
       );
     });
   }
 
-  const existing = await PermissionsAndroid.check(
-    PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE
+  const alreadyHave = await PermissionsAndroid.check(
+    PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
   );
-  if (existing) {
-    _permissionGranted = true;
-    return true;
-  }
+  if (alreadyHave) return true;
 
   const result = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
     {
       title: "Storage Permission Required",
-      message: "ContentPro needs storage access to save videos to the SAM folder.",
+      message:
+        "ContentPro needs storage access to save videos to the SAM folder.",
       buttonPositive: "Allow",
       buttonNegative: "Deny",
-    }
+    },
   );
-  const granted = result === PermissionsAndroid.RESULTS.GRANTED;
-  if (granted) _permissionGranted = true;
-  return granted;
+  return result === PermissionsAndroid.RESULTS.GRANTED;
+}
+export async function requestStoragePermission(): Promise<boolean> {
+  if (!IS_ANDROID) return true;
+  if (_permissionGranted) return true;
+  if (_inflight) return _inflight;
+  _inflight = _doRequest()
+    .then((granted) => {
+      if (granted) _permissionGranted = true;
+      _inflight = null;
+      return granted;
+    })
+    .catch(() => {
+      _inflight = null;
+      return false;
+    });
+  return _inflight;
+}
+
+async function _tryMakeDir(dir: string): Promise<boolean> {
+  try {
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    return true;
+  } catch (e: any) {
+    const msg = String(e?.message ?? "");
+    console.log(msg)
+    if (msg.includes("already exists") || msg.includes("EEXIST")) {
+      return true;
+    }
+    return false;
+  }
 }
 
 export async function ensureSamDirs(): Promise<boolean> {
   const granted = await requestStoragePermission();
   if (!granted) return false;
 
-  try {
-    for (const dir of ALL_SAM_DIRS) {
-      const info = await FileSystem.getInfoAsync(dir);
-      if (!info.exists) {
-        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-      }
-    }
-    return true;
-  } catch {
-    return false;
+  let allOk = true;
+  for (const dir of ALL_SAM_DIRS) {
+    const ok = await _tryMakeDir(dir);
+    if (!ok) allOk = false;
   }
+  return allOk;
+}
+export async function ensureDir(dir: string): Promise<boolean> {
+  return _tryMakeDir(dir);
 }
 
 export async function copyToSamDir(
   sourceUri: string,
   destDir: string,
-  fileName: string
+  fileName: string,
 ): Promise<string | null> {
   try {
-    const ok = await ensureSamDirs();
-    if (!ok) return null;
     const destUri = `${destDir}${fileName}`;
     await FileSystem.copyAsync({ from: sourceUri, to: destUri });
     return destUri;
   } catch {
-    return null;
+    try {
+      await _tryMakeDir(destDir);
+      const destUri = `${destDir}${fileName}`;
+      await FileSystem.copyAsync({ from: sourceUri, to: destUri });
+      return destUri;
+    } catch {
+      return null;
+    }
   }
 }

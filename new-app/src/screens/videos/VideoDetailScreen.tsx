@@ -20,7 +20,7 @@ import { useVideoCacheStore } from "../../store/videoCache.store";
 import {
   SAM_CACHE_DIR,
   SAM_MERGED_UPLOADED_DIR,
-  requestStoragePermission,
+  ensureDir,
   copyToSamDir,
 } from "../../utils/samStorage";
 import { RootStackParamList, PlatformAccount } from "../../types";
@@ -97,9 +97,6 @@ export default function VideoDetailScreen() {
   async function handleSaveToGallery() {
     if (!selectedVideo?.mergedVideoUrl) return;
 
-    const storageGranted = await requestStoragePermission();
-    if (!storageGranted) return;
-
     const { status } = await MediaLibrary.requestPermissionsAsync();
     if (status !== "granted") {
       Alert.alert("Permission needed", "Please allow media library access to save videos.");
@@ -112,7 +109,7 @@ export default function VideoDetailScreen() {
       let localUri: string;
 
       if (existingCachedUri) {
-        const info = await FileSystem.getInfoAsync(existingCachedUri);
+        const info = await FileSystem.getInfoAsync(existingCachedUri).catch(() => ({ exists: false }));
         localUri = info.exists
           ? existingCachedUri
           : await downloadToCache(selectedVideo.mergedVideoUrl);
@@ -130,11 +127,24 @@ export default function VideoDetailScreen() {
   }
 
   async function downloadToCache(remoteUrl: string): Promise<string> {
-    const destUri = `${SAM_CACHE_DIR}${projectId}.mp4`;
-    const result = await FileSystem.downloadAsync(remoteUrl, destUri);
+    const samDest = `${SAM_CACHE_DIR}${projectId}.mp4`;
+    const fallbackDest = `${FileSystem.cacheDirectory}${projectId}_sam.mp4`;
+
+    const samDirOk = await ensureDir(SAM_CACHE_DIR);
+    if (samDirOk) {
+      try {
+        const result = await FileSystem.downloadAsync(remoteUrl, samDest);
+        if (result.status === 200) {
+          registerLocalCache(projectId, samDest);
+          return samDest;
+        }
+      } catch {}
+    }
+
+    const result = await FileSystem.downloadAsync(remoteUrl, fallbackDest);
     if (result.status !== 200) throw new Error("Download failed");
-    registerLocalCache(projectId, destUri);
-    return destUri;
+    registerLocalCache(projectId, fallbackDest);
+    return fallbackDest;
   }
 
   async function handleReplaceVideo() {
