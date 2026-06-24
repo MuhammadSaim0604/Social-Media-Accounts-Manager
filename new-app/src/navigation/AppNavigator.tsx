@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useAuthStore } from "../store/auth.store";
+import { useVideoCacheStore } from "../store/videoCache.store";
 import { RootStackParamList } from "../types";
 
 import LoginScreen from "../screens/auth/LoginScreen";
@@ -26,10 +27,17 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function AppNavigator() {
   const { user, isInitialized, initialize } = useAuthStore();
+  const { rehydrate } = useVideoCacheStore();
 
   useEffect(() => {
     initialize();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      rehydrate();
+    }
+  }, [user]);
 
   if (!isInitialized) return <LoadingScreen />;
 

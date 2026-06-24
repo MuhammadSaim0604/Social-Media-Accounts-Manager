@@ -75,12 +75,17 @@ export default function VideoLibraryScreen() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     fetchMergedVideos();
   }, []);
 
-  const onRefresh = useCallback(() => fetchMergedVideos(), []);
+  const onRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    await fetchMergedVideos(true);
+    setIsRefreshing(false);
+  }, []);
 
   const accountOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -146,7 +151,7 @@ export default function VideoLibraryScreen() {
         contentContainerClassName="px-4 pb-8 pt-2"
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
+            refreshing={isRefreshing}
             onRefresh={onRefresh}
             tintColor="#6c63ff"
           />

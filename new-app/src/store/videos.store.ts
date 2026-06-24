@@ -4,47 +4,101 @@ import { videosApi } from "../api/endpoints/videos.api";
 import { dashboardApi } from "../api/endpoints/dashboard.api";
 import { DashboardStats } from "../types";
 
+const MERGED_VIDEOS_TTL_MS = 5 * 60 * 1000;
+const SINGLE_VIDEO_TTL_MS = 2 * 60 * 1000;
+
 interface VideosState {
   mergedVideos: Project[];
+  mergedVideosLastFetchedAt: number | null;
   selectedVideo: Project | null;
+  selectedVideoLastFetchedAt: number | null;
+  selectedVideoId: string | null;
   dashboardStats: DashboardStats | null;
   isLoading: boolean;
   error: string | null;
-  fetchMergedVideos: () => Promise<void>;
-  fetchMergedVideo: (projectId: string) => Promise<void>;
+  fetchMergedVideos: (forceRefresh?: boolean) => Promise<void>;
+  fetchMergedVideo: (projectId: string, forceRefresh?: boolean) => Promise<void>;
+  updateSelectedVideo: (project: Project) => void;
   fetchDashboardStats: () => Promise<void>;
   markUploaded: (projectId: string, platformAccountId: string) => Promise<void>;
   unmarkUploaded: (projectId: string, platformId: string) => Promise<void>;
   clearError: () => void;
 }
 
-export const useVideosStore = create<VideosState>((set) => ({
+export const useVideosStore = create<VideosState>((set, get) => ({
   mergedVideos: [],
+  mergedVideosLastFetchedAt: null,
   selectedVideo: null,
+  selectedVideoLastFetchedAt: null,
+  selectedVideoId: null,
   dashboardStats: null,
   isLoading: false,
   error: null,
 
-  fetchMergedVideos: async () => {
+  fetchMergedVideos: async (forceRefresh = false) => {
+    const { mergedVideos, mergedVideosLastFetchedAt } = get();
+    const now = Date.now();
+    const isFresh =
+      mergedVideosLastFetchedAt !== null &&
+      now - mergedVideosLastFetchedAt < MERGED_VIDEOS_TTL_MS &&
+      mergedVideos.length > 0;
+
+    if (!forceRefresh && isFresh) return;
+
     set({ isLoading: true, error: null });
     try {
       const res = await videosApi.getMergedVideos();
       if (!res.success) throw new Error(res.error);
-      set({ mergedVideos: res.data || [], isLoading: false });
+      set({
+        mergedVideos: res.data || [],
+        mergedVideosLastFetchedAt: Date.now(),
+        isLoading: false,
+      });
     } catch (err: unknown) {
-      set({ error: err instanceof Error ? err.message : "Failed to fetch videos", isLoading: false });
+      set({
+        error: err instanceof Error ? err.message : "Failed to fetch videos",
+        isLoading: false,
+      });
     }
   },
 
-  fetchMergedVideo: async (projectId) => {
+  fetchMergedVideo: async (projectId, forceRefresh = false) => {
+    const { selectedVideo, selectedVideoId, selectedVideoLastFetchedAt } = get();
+    const now = Date.now();
+    const isSameProject = selectedVideoId === projectId;
+    const isFresh =
+      selectedVideoLastFetchedAt !== null &&
+      now - selectedVideoLastFetchedAt < SINGLE_VIDEO_TTL_MS;
+
+    if (!forceRefresh && isSameProject && isFresh && selectedVideo) return;
+
     set({ isLoading: true, error: null });
     try {
       const res = await videosApi.getMergedVideo(projectId);
       if (!res.success || !res.data) throw new Error(res.error);
-      set({ selectedVideo: res.data, isLoading: false });
+      set({
+        selectedVideo: res.data,
+        selectedVideoId: projectId,
+        selectedVideoLastFetchedAt: Date.now(),
+        isLoading: false,
+      });
     } catch (err: unknown) {
-      set({ error: err instanceof Error ? err.message : "Failed to fetch video", isLoading: false });
+      set({
+        error: err instanceof Error ? err.message : "Failed to fetch video",
+        isLoading: false,
+      });
     }
+  },
+
+  updateSelectedVideo: (project) => {
+    set((state) => ({
+      selectedVideo: project,
+      selectedVideoId: project.id,
+      selectedVideoLastFetchedAt: Date.now(),
+      mergedVideos: state.mergedVideos.map((v) =>
+        v.id === project.id ? project : v
+      ),
+    }));
   },
 
   fetchDashboardStats: async () => {
@@ -54,7 +108,10 @@ export const useVideosStore = create<VideosState>((set) => ({
       if (!res.success) throw new Error(res.error);
       set({ dashboardStats: res.data || null, isLoading: false });
     } catch (err: unknown) {
-      set({ error: err instanceof Error ? err.message : "Failed to fetch stats", isLoading: false });
+      set({
+        error: err instanceof Error ? err.message : "Failed to fetch stats",
+        isLoading: false,
+      });
     }
   },
 
@@ -65,6 +122,8 @@ export const useVideosStore = create<VideosState>((set) => ({
     if (updated.success && updated.data) {
       set((state) => ({
         selectedVideo: updated.data!,
+        selectedVideoId: projectId,
+        selectedVideoLastFetchedAt: Date.now(),
         mergedVideos: state.mergedVideos.map((v) =>
           v.id === projectId ? updated.data! : v
         ),
@@ -79,6 +138,8 @@ export const useVideosStore = create<VideosState>((set) => ({
     if (updated.success && updated.data) {
       set((state) => ({
         selectedVideo: updated.data!,
+        selectedVideoId: projectId,
+        selectedVideoLastFetchedAt: Date.now(),
         mergedVideos: state.mergedVideos.map((v) =>
           v.id === projectId ? updated.data! : v
         ),

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -24,10 +24,17 @@ export default function ProjectDetailScreen() {
   const route = useRoute<Route>();
   const { projectId } = route.params;
   const { selectedProject, isLoading, fetchProject } = useProjectsStore();
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     fetchProject(projectId);
   }, [projectId]);
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    await fetchProject(projectId, true);
+    setIsRefreshing(false);
+  }
 
   if (isLoading && !selectedProject)
     return <LoadingSpinner message="Loading project..." />;
@@ -49,8 +56,8 @@ export default function ProjectDetailScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
-            onRefresh={() => fetchProject(projectId)}
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
             tintColor="#6c63ff"
           />
         }

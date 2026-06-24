@@ -81,12 +81,18 @@ export default function PendingReviewsScreen() {
     useProjectsStore();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [accountFilter, setAccountFilter] = useState("all");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     fetchPending();
   }, []);
 
-  const onRefresh = useCallback(() => fetchPending(), []);
+  const onRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    await fetchPending(true);
+    setIsRefreshing(false);
+  }, []);
 
   function handleDelete(id: string) {
     Alert.alert("Delete Project", "Delete this project and all its shots?", [
@@ -120,8 +126,6 @@ export default function PendingReviewsScreen() {
     [uniqueAccounts]
   );
 
-  const [accountFilter, setAccountFilter] = useState("all");
-
   const filtered = useMemo(() => {
     let list = pendingProjects;
     if (statusFilter !== "all") {
@@ -153,7 +157,7 @@ export default function PendingReviewsScreen() {
         contentContainerClassName="px-4 pb-8 pt-2"
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
+            refreshing={isRefreshing}
             onRefresh={onRefresh}
             tintColor="#6c63ff"
           />
