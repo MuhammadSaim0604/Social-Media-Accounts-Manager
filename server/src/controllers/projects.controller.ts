@@ -1,6 +1,8 @@
-import { Response } from "express";
+import path from "path";
+import { Response, NextFunction } from "express";
 import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse, ReorderShotsBody } from "../types";
+import { shotUploadMiddleware, SAM_SHOTS_DIR, ensureSamDirs } from "../services/upload.service";
 
 export async function getProjects(
   req: AuthRequest,
@@ -95,6 +97,137 @@ export async function getProject(
   res.json({ success: true, data: project });
 }
 
+export async function createProject(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const { accountId } = req.body as { accountId: string };
+
+  if (!accountId) {
+    res.status(400).json({ success: false, error: "accountId is required" });
+    return;
+  }
+
+  const account = await prisma.socialMediaAccount.findFirst({
+    where: { id: accountId, userId: req.user!.userId },
+  });
+
+  if (!account) {
+    res.status(404).json({ success: false, error: "Account not found" });
+    return;
+  }
+
+  const project = await prisma.project.create({
+    data: {
+      socialMediaAccountId: accountId,
+      status: "PENDING_REVIEW",
+    },
+    include: {
+      shots: true,
+      account: { select: { id: true, name: true, niche: true } },
+      _count: { select: { shots: true } },
+    },
+  });
+
+  res.status(201).json({ success: true, data: project });
+}
+
+export async function uploadShotToProject(
+  req: AuthRequest,
+  res: Response<ApiResponse>,
+  next: NextFunction
+): Promise<void> {
+  await ensureSamDirs();
+
+  shotUploadMiddleware(req as any, res as any, async (err) => {
+    if (err) {
+      res.status(400).json({ success: false, error: err.message });
+      return;
+    }
+
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ success: false, error: "No video file uploaded" });
+      return;
+    }
+
+    const { projectId } = req.params as { projectId: string };
+
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        account: { userId: req.user!.userId },
+        status: { in: ["PENDING_REVIEW", "SHOTS_ARRANGED"] },
+      },
+      include: { shots: true },
+    });
+
+    if (!project) {
+      res.status(404).json({ success: false, error: "Project not found or not editable" });
+      return;
+    }
+
+    const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+    const videoUrl = `${baseUrl}/sam/shots/${file.filename}`;
+    const nextPosition = project.shots.length;
+
+    const shot = await prisma.shot.create({
+      data: {
+        projectId,
+        videoUrl,
+        position: nextPosition,
+      },
+    });
+
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { status: "PENDING_REVIEW" },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Shot uploaded successfully",
+      data: shot,
+    });
+  });
+}
+
+export async function deleteShot(
+  req: AuthRequest,
+  res: Response<ApiResponse>
+): Promise<void> {
+  const { projectId, shotId } = req.params as { projectId: string; shotId: string };
+
+  const project = await prisma.project.findFirst({
+    where: {
+      id: projectId,
+      account: { userId: req.user!.userId },
+    },
+  });
+
+  if (!project) {
+    res.status(404).json({ success: false, error: "Project not found" });
+    return;
+  }
+
+  await prisma.shot.deleteMany({
+    where: { id: shotId, projectId },
+  });
+
+  const remaining = await prisma.shot.findMany({
+    where: { projectId },
+    orderBy: { position: "asc" },
+  });
+
+  await Promise.all(
+    remaining.map((s, i) =>
+      prisma.shot.update({ where: { id: s.id }, data: { position: i } })
+    )
+  );
+
+  res.json({ success: true, message: "Shot deleted" });
+}
+
 export async function reorderShots(
   req: AuthRequest,
   res: Response<ApiResponse>
@@ -102,9 +235,7 @@ export async function reorderShots(
   const { orderedShotIds } = req.body as ReorderShotsBody;
 
   if (!orderedShotIds || !Array.isArray(orderedShotIds)) {
-    res
-      .status(400)
-      .json({ success: false, error: "orderedShotIds array required" });
+    res.status(400).json({ success: false, error: "orderedShotIds array required" });
     return;
   }
 

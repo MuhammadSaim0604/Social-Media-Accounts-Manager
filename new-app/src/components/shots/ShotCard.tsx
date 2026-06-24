@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text } from "react-native";
 import { Video, ResizeMode } from "expo-av";
 import { Shot } from "../../types";
 import Card from "../common/Card";
@@ -11,7 +11,7 @@ interface ShotCardProps {
 }
 
 export default function ShotCard({ shot, index, showIndex }: ShotCardProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [_isPlaying, setIsPlaying] = useState(false);
   const videoRef = useRef<Video>(null);
 
   // async function togglePlay() {

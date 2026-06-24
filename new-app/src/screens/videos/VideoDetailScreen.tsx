@@ -13,9 +13,16 @@ import { useRoute, RouteProp } from "@react-navigation/native";
 import { Video, ResizeMode } from "expo-av";
 import * as MediaLibrary from "expo-media-library";
 import * as FileSystem from "expo-file-system/legacy";
+import * as ImagePicker from "expo-image-picker";
 import { useVideosStore } from "../../store/videos.store";
 import { useProjectsStore } from "../../store/projects.store";
 import { useVideoCacheStore } from "../../store/videoCache.store";
+import {
+  SAM_CACHE_DIR,
+  SAM_MERGED_UPLOADED_DIR,
+  requestStoragePermission,
+  copyToSamDir,
+} from "../../utils/samStorage";
 import { RootStackParamList, PlatformAccount } from "../../types";
 import Card from "../../components/common/Card";
 import Badge from "../../components/common/Badge";
@@ -36,10 +43,17 @@ const PLATFORM_ICONS: Record<string, string> = {
 export default function VideoDetailScreen() {
   const route = useRoute<Route>();
   const { projectId } = route.params;
-  const { selectedVideo, isLoading, fetchMergedVideo, markUploaded, unmarkUploaded } =
-    useVideosStore();
+  const {
+    selectedVideo,
+    isLoading,
+    isUploading,
+    fetchMergedVideo,
+    uploadMergedVideo,
+    markUploaded,
+    unmarkUploaded,
+  } = useVideosStore();
   const { pollMergeStatus } = useProjectsStore();
-  const { getCachedUri, cacheVideo, isCaching } = useVideoCacheStore();
+  const { getCachedUri, cacheVideo, isCaching, registerLocalCache } = useVideoCacheStore();
 
   const [isSaving, setIsSaving] = useState(false);
   const [isPolling, setIsPolling] = useState(false);
@@ -54,7 +68,7 @@ export default function VideoDetailScreen() {
   useEffect(() => {
     if (
       selectedVideo?.mergedVideoUrl &&
-      (selectedVideo.status === "MERGED" || selectedVideo.status === "UPLOADING" || selectedVideo.status === "FULLY_UPLOADED") &&
+      selectedVideo.status === "MERGED" &&
       !getCachedUri(projectId) &&
       !isCaching(projectId)
     ) {
@@ -71,9 +85,7 @@ export default function VideoDetailScreen() {
       });
       stopPollingRef.current = stop;
     }
-    return () => {
-      stopPollingRef.current?.();
-    };
+    return () => stopPollingRef.current?.();
   }, [selectedVideo?.status]);
 
   async function handleRefresh() {
@@ -82,38 +94,76 @@ export default function VideoDetailScreen() {
     setIsRefreshing(false);
   }
 
-  if (isLoading && !selectedVideo)
-    return <LoadingSpinner message="Loading video..." />;
-  if (!selectedVideo) return null;
-
-  const uploadedIds =
-    selectedVideo.uploadRecords?.map((r) => r.platformAccountId) ?? [];
-  const platforms: PlatformAccount[] =
-    selectedVideo.account?.platforms ?? [];
-
-  const cachedUri = getCachedUri(projectId);
-  const videoUri = cachedUri ?? selectedVideo.mergedVideoUrl;
-  const isCachingNow = isCaching(projectId);
-
   async function handleSaveToGallery() {
     if (!selectedVideo?.mergedVideoUrl) return;
+
+    const storageGranted = await requestStoragePermission();
+    if (!storageGranted) return;
+
     const { status } = await MediaLibrary.requestPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow access to save videos.");
+      Alert.alert("Permission needed", "Please allow media library access to save videos.");
       return;
     }
+
     setIsSaving(true);
     try {
-      const filename = `gallery_${projectId}.mp4`;
-      const localUri = `${FileSystem.cacheDirectory}${filename}`;
-      await FileSystem.downloadAsync(selectedVideo.mergedVideoUrl, localUri);
+      const existingCachedUri = getCachedUri(projectId);
+      let localUri: string;
+
+      if (existingCachedUri) {
+        const info = await FileSystem.getInfoAsync(existingCachedUri);
+        localUri = info.exists
+          ? existingCachedUri
+          : await downloadToCache(selectedVideo.mergedVideoUrl);
+      } else {
+        localUri = await downloadToCache(selectedVideo.mergedVideoUrl);
+      }
+
       await MediaLibrary.saveToLibraryAsync(localUri);
-      await FileSystem.deleteAsync(localUri, { idempotent: true });
-      Alert.alert("Saved! 📱", "Video saved to your gallery.");
+      Alert.alert("Saved!", "Video saved to your gallery.");
     } catch {
       Alert.alert("Error", "Failed to save video to gallery.");
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function downloadToCache(remoteUrl: string): Promise<string> {
+    const destUri = `${SAM_CACHE_DIR}${projectId}.mp4`;
+    const result = await FileSystem.downloadAsync(remoteUrl, destUri);
+    if (result.status !== 200) throw new Error("Download failed");
+    registerLocalCache(projectId, destUri);
+    return destUri;
+  }
+
+  async function handleReplaceVideo() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permission.status !== "granted") {
+      Alert.alert("Permission needed", "Allow access to your media library.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["videos"],
+      allowsMultipleSelection: false,
+      quality: 1,
+    });
+    if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+    const asset = result.assets[0];
+    const fileName = asset.fileName || `merged_${projectId}.mp4`;
+
+    try {
+      await uploadMergedVideo(projectId, asset.uri, fileName);
+
+      copyToSamDir(asset.uri, SAM_MERGED_UPLOADED_DIR, fileName);
+
+      const cachedUri = await copyToSamDir(asset.uri, SAM_CACHE_DIR, `${projectId}.mp4`);
+      if (cachedUri) registerLocalCache(projectId, cachedUri);
+
+      Alert.alert("Replaced!", "Video replaced and saved locally.");
+    } catch (err: unknown) {
+      Alert.alert("Error", err instanceof Error ? err.message : "Upload failed");
     }
   }
 
@@ -130,6 +180,14 @@ export default function VideoDetailScreen() {
     }
   }
 
+  if (isLoading && !selectedVideo) return <LoadingSpinner message="Loading video..." />;
+  if (!selectedVideo) return null;
+
+  const uploadedIds = selectedVideo.uploadRecords?.map((r) => r.platformAccountId) ?? [];
+  const platforms: PlatformAccount[] = selectedVideo.account?.platforms ?? [];
+  const cachedUri = getCachedUri(projectId);
+  const videoUri = cachedUri ?? selectedVideo.mergedVideoUrl;
+  const isCachingNow = isCaching(projectId);
   const isStillMerging = selectedVideo.status === "MERGING" || isPolling;
 
   return (
@@ -139,19 +197,18 @@ export default function VideoDetailScreen() {
         contentContainerClassName="pb-10"
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor="#6c63ff"
-          />
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor="#6c63ff" />
         }
       >
         {isStillMerging ? (
           <View className="h-52 bg-surfaceHigh items-center justify-center">
             <ActivityIndicator size="large" color="#6c63ff" />
-            <Text className="text-textSecondary text-sm mt-3">
-              ⚙️ Merging in progress...
-            </Text>
+            <Text className="text-textSecondary text-sm mt-3">⚙️ Merging in progress...</Text>
+          </View>
+        ) : isUploading ? (
+          <View className="h-52 bg-surfaceHigh items-center justify-center">
+            <ActivityIndicator size="large" color="#6c63ff" />
+            <Text className="text-textSecondary text-sm mt-3">⬆️ Uploading video…</Text>
           </View>
         ) : videoUri ? (
           <View>
@@ -177,7 +234,7 @@ export default function VideoDetailScreen() {
           </View>
         ) : (
           <View className="h-52 bg-surfaceHigh items-center justify-center">
-            <Text className="text-textMuted text-sm">No video available</Text>
+            <Text className="text-textMuted text-sm">No video yet</Text>
           </View>
         )}
 
@@ -192,12 +249,22 @@ export default function VideoDetailScreen() {
             <Badge status={selectedVideo.status} />
           </Card>
 
-          {!isStillMerging && selectedVideo.mergedVideoUrl && (
+          {!isStillMerging && videoUri && (
             <Button
               title={isSaving ? "Saving..." : "💾 Save to Gallery"}
               variant="secondary"
               onPress={handleSaveToGallery}
               loading={isSaving}
+              className="mb-3"
+            />
+          )}
+
+          {!isStillMerging && videoUri && (
+            <Button
+              title={isUploading ? "Uploading…" : "🔄 Replace with New Video"}
+              variant="secondary"
+              onPress={handleReplaceVideo}
+              loading={isUploading}
               className="mb-4"
             />
           )}
@@ -221,30 +288,20 @@ export default function VideoDetailScreen() {
                           uploaded ? "border-success/40 bg-success/5" : ""
                         }`}
                       >
-                        <Text className="text-xl">
-                          {PLATFORM_ICONS[p.platform] || "🌐"}
-                        </Text>
+                        <Text className="text-xl">{PLATFORM_ICONS[p.platform] || "🌐"}</Text>
                         <View className="flex-1">
-                          <Text className="text-textPrimary font-medium">
-                            {p.platform}
-                          </Text>
+                          <Text className="text-textPrimary font-medium">{p.platform}</Text>
                           {p.username ? (
-                            <Text className="text-textMuted text-xs">
-                              @{p.username}
-                            </Text>
+                            <Text className="text-textMuted text-xs">@{p.username}</Text>
                           ) : null}
                         </View>
                         <View
                           className={`w-6 h-6 rounded-full border-2 items-center justify-center ${
-                            uploaded
-                              ? "bg-success border-success"
-                              : "border-border"
+                            uploaded ? "bg-success border-success" : "border-border"
                           }`}
                         >
                           {uploaded && (
-                            <Text className="text-white text-xs font-bold">
-                              ✓
-                            </Text>
+                            <Text className="text-white text-xs font-bold">✓</Text>
                           )}
                         </View>
                       </Card>

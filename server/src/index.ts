@@ -3,7 +3,9 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import path from "path";
+import os from "os";
 import { prisma } from "./lib/prisma";
+import { ensureSamDirs, SAM_DIR } from "./services/upload.service";
 
 import authRoutes from "./routes/auth.routes";
 import accountRoutes from "./routes/accounts.routes";
@@ -22,7 +24,7 @@ app.use(morgan("dev"));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+app.use("/sam", express.static(SAM_DIR));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/accounts", accountRoutes);
@@ -41,6 +43,9 @@ app.use(errorHandler);
 async function main(): Promise<void> {
   await prisma.$connect();
   console.log("[DB] Connected to SQLite via Prisma");
+
+  await ensureSamDirs();
+  console.log(`[SAM] Directory ready at ${SAM_DIR}`);
 
   app.listen(PORT, () => {
     console.log(`[Server] Running on http://localhost:${PORT}`);

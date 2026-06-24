@@ -23,7 +23,7 @@ function DraggableShotCard({
   index,
 }: RenderItemParams<Shot> & { index: number }) {
   const videoRef = useRef<Video>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [_isPlaying, setIsPlaying] = useState(false);
 
   // async function togglePlay() {
   //   if (!videoRef.current) return;

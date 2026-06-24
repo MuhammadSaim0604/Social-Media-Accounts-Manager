@@ -121,6 +121,8 @@ export type RootStackParamList = {
   PlatformsList: { accountId: string };
   AddPlatform: { accountId: string };
   PendingReviews: undefined;
+  CreateProject: { accountId?: string; accountName?: string } | undefined;
+  UploadProjectVideos: { projectId: string; accountName?: string };
   ProjectDetail: { projectId: string };
   ShotArrangement: { projectId: string };
   MergeConfirm: { projectId: string };

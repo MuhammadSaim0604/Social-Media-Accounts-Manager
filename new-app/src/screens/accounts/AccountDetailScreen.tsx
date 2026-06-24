@@ -148,7 +148,7 @@ export default function AccountDetailScreen() {
         <Text className="text-textSecondary text-xs font-semibold uppercase tracking-widest mb-3">
           Content
         </Text>
-        <View className="flex-row gap-3 mb-4">
+        <View className="flex-row gap-3 mb-3">
           <QuickNavButton
             emoji="📂"
             label="All Projects"
@@ -172,6 +172,17 @@ export default function AccountDetailScreen() {
             }
           />
         </View>
+        <Button
+          title="＋ Create New Project"
+          variant="secondary"
+          onPress={() =>
+            navigation.navigate("CreateProject", {
+              accountId,
+              accountName: selectedAccount.name,
+            })
+          }
+          className="mb-4"
+        />
 
         {/* Webhook */}
         <Card className="mb-4">

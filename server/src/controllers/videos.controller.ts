@@ -1,7 +1,8 @@
-import { Response } from "express";
+import { Response, NextFunction } from "express";
 import { prisma } from "../lib/prisma";
 import { AuthRequest, ApiResponse } from "../types";
 import { mergeVideos } from "../services/merge.service";
+import { mergedUploadMiddleware, ensureSamDirs } from "../services/upload.service";
 
 export async function getMergedVideos(
   req: AuthRequest,
@@ -16,9 +17,7 @@ export async function getMergedVideos(
   const videos = await prisma.project.findMany({
     where: {
       socialMediaAccountId: { in: accountIds },
-      status: {
-        in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"],
-      },
+      status: { in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"] },
     },
     include: {
       account: { select: { id: true, name: true, niche: true } },
@@ -39,7 +38,6 @@ export async function getMergedVideo(
     where: {
       id: req.params.projectId as string,
       account: { userId: req.user!.userId },
-      status: { in: ["MERGED", "UPLOADING", "FULLY_UPLOADED"] },
     },
     include: {
       account: { select: { id: true, name: true, niche: true, platforms: true } },
@@ -49,7 +47,7 @@ export async function getMergedVideo(
   });
 
   if (!project) {
-    res.status(404).json({ success: false, error: "Merged video not found" });
+    res.status(404).json({ success: false, error: "Video not found" });
     return;
   }
 
@@ -73,12 +71,8 @@ export async function requestMerge(
     return;
   }
 
-  if (
-    !["PENDING_REVIEW", "SHOTS_ARRANGED"].includes(project.status)
-  ) {
-    res
-      .status(400)
-      .json({ success: false, error: `Cannot merge project in status: ${project.status}` });
+  if (!["PENDING_REVIEW", "SHOTS_ARRANGED"].includes(project.status)) {
+    res.status(400).json({ success: false, error: `Cannot merge project in status: ${project.status}` });
     return;
   }
 
@@ -92,22 +86,14 @@ export async function requestMerge(
     data: { status: "MERGING" },
   });
 
-  res.json({
-    success: true,
-    message: "Merge started. Check status for completion.",
-  });
+  res.json({ success: true, message: "Merge started. Check status for completion." });
 
-  mergeVideos(project.id, project.shots.map((s) => s.videoUrl)).catch(
-    (err) => {
-      console.error("[Merge Error]", err);
-      prisma.project
-        .update({
-          where: { id: project.id },
-          data: { status: "SHOTS_ARRANGED" },
-        })
-        .catch(console.error);
-    }
-  );
+  mergeVideos(project.id, project.shots.map((s) => s.videoUrl)).catch((err) => {
+    console.error("[Merge Error]", err);
+    prisma.project
+      .update({ where: { id: project.id }, data: { status: "SHOTS_ARRANGED" } })
+      .catch(console.error);
+  });
 }
 
 export async function getMergeStatus(
@@ -134,6 +120,64 @@ export async function getMergeStatus(
   }
 
   res.json({ success: true, data: project });
+}
+
+export async function uploadMergedVideo(
+  req: AuthRequest,
+  res: Response<ApiResponse>,
+  next: NextFunction
+): Promise<void> {
+  await ensureSamDirs();
+
+  mergedUploadMiddleware(req as any, res as any, async (err) => {
+    if (err) {
+      res.status(400).json({ success: false, error: err.message });
+      return;
+    }
+
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ success: false, error: "No video file uploaded" });
+      return;
+    }
+
+    const { projectId } = req.params as { projectId: string };
+
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        account: { userId: req.user!.userId },
+      },
+    });
+
+    if (!project) {
+      res.status(404).json({ success: false, error: "Project not found" });
+      return;
+    }
+
+    const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+    const mergedVideoUrl = `${baseUrl}/sam/merged/${file.filename}`;
+
+    const updated = await prisma.project.update({
+      where: { id: projectId },
+      data: {
+        status: "MERGED",
+        mergedVideoPath: file.path,
+        mergedVideoUrl,
+      },
+      include: {
+        account: { select: { id: true, name: true, niche: true, platforms: true } },
+        uploadRecords: { include: { platformAccount: true } },
+        shots: { orderBy: { position: "asc" } },
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Merged video uploaded successfully",
+      data: updated,
+    });
+  });
 }
 
 export async function addUploadRecord(
@@ -165,10 +209,7 @@ export async function addUploadRecord(
 
   await prisma.uploadRecord.upsert({
     where: {
-      projectId_platformAccountId: {
-        projectId: project.id,
-        platformAccountId,
-      },
+      projectId_platformAccountId: { projectId: project.id, platformAccountId },
     },
     create: { projectId: project.id, platformAccountId },
     update: { uploadedAt: new Date() },

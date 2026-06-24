@@ -14,6 +14,8 @@ import EditAccountScreen from "../screens/accounts/EditAccountScreen";
 import PlatformsListScreen from "../screens/platforms/PlatformsListScreen";
 import AddPlatformScreen from "../screens/platforms/AddPlatformScreen";
 import PendingReviewsScreen from "../screens/projects/PendingReviewsScreen";
+import CreateProjectScreen from "../screens/projects/CreateProjectScreen";
+import UploadProjectVideosScreen from "../screens/projects/UploadProjectVideosScreen";
 import ProjectDetailScreen from "../screens/projects/ProjectDetailScreen";
 import ShotArrangementScreen from "../screens/projects/ShotArrangementScreen";
 import MergeConfirmScreen from "../screens/projects/MergeConfirmScreen";
@@ -53,68 +55,30 @@ export default function AppNavigator() {
         }}
       >
         {!user ? (
-          <Stack.Screen
-            name="Login"
-            component={LoginScreen}
-            options={{ headerShown: false }}
-          />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         ) : (
           <>
+            <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="AccountsList" component={AccountsListScreen} options={{ title: "Accounts" }} />
+            <Stack.Screen name="CreateAccount" component={CreateAccountScreen} options={{ title: "New Account" }} />
+            <Stack.Screen name="AccountDetail" component={AccountDetailScreen} options={{ title: "Account" }} />
+            <Stack.Screen name="EditAccount" component={EditAccountScreen} options={{ title: "Edit Account" }} />
+            <Stack.Screen name="PlatformsList" component={PlatformsListScreen} options={{ title: "Platforms" }} />
+            <Stack.Screen name="AddPlatform" component={AddPlatformScreen} options={{ title: "Add Platform" }} />
+            <Stack.Screen name="PendingReviews" component={PendingReviewsScreen} options={{ title: "Pending Reviews" }} />
+            <Stack.Screen name="CreateProject" component={CreateProjectScreen} options={{ title: "New Project" }} />
             <Stack.Screen
-              name="Dashboard"
-              component={DashboardScreen}
-              options={{ headerShown: false }}
+              name="UploadProjectVideos"
+              component={UploadProjectVideosScreen}
+              options={({ route }) => ({
+                title: route.params.accountName
+                  ? `Upload — ${route.params.accountName}`
+                  : "Upload Videos",
+              })}
             />
-            <Stack.Screen
-              name="AccountsList"
-              component={AccountsListScreen}
-              options={{ title: "Accounts" }}
-            />
-            <Stack.Screen
-              name="CreateAccount"
-              component={CreateAccountScreen}
-              options={{ title: "New Account" }}
-            />
-            <Stack.Screen
-              name="AccountDetail"
-              component={AccountDetailScreen}
-              options={{ title: "Account" }}
-            />
-            <Stack.Screen
-              name="EditAccount"
-              component={EditAccountScreen}
-              options={{ title: "Edit Account" }}
-            />
-            <Stack.Screen
-              name="PlatformsList"
-              component={PlatformsListScreen}
-              options={{ title: "Platforms" }}
-            />
-            <Stack.Screen
-              name="AddPlatform"
-              component={AddPlatformScreen}
-              options={{ title: "Add Platform" }}
-            />
-            <Stack.Screen
-              name="PendingReviews"
-              component={PendingReviewsScreen}
-              options={{ title: "Pending Reviews" }}
-            />
-            <Stack.Screen
-              name="ProjectDetail"
-              component={ProjectDetailScreen}
-              options={{ title: "Project Shots" }}
-            />
-            <Stack.Screen
-              name="ShotArrangement"
-              component={ShotArrangementScreen}
-              options={{ title: "Arrange Shots" }}
-            />
-            <Stack.Screen
-              name="MergeConfirm"
-              component={MergeConfirmScreen}
-              options={{ title: "Confirm Merge" }}
-            />
+            <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: "Project Shots" }} />
+            <Stack.Screen name="ShotArrangement" component={ShotArrangementScreen} options={{ title: "Arrange Shots" }} />
+            <Stack.Screen name="MergeConfirm" component={MergeConfirmScreen} options={{ title: "Confirm Merge" }} />
             <Stack.Screen
               name="AccountProjects"
               component={AccountProjectsScreen}
@@ -124,21 +88,9 @@ export default function AppNavigator() {
                   : "Account Projects",
               })}
             />
-            <Stack.Screen
-              name="AllProjects"
-              component={AllProjectsScreen}
-              options={{ title: "All Projects" }}
-            />
-            <Stack.Screen
-              name="VideoLibrary"
-              component={VideoLibraryScreen}
-              options={{ title: "Video Library" }}
-            />
-            <Stack.Screen
-              name="VideoDetail"
-              component={VideoDetailScreen}
-              options={{ title: "Merged Video" }}
-            />
+            <Stack.Screen name="AllProjects" component={AllProjectsScreen} options={{ title: "All Projects" }} />
+            <Stack.Screen name="VideoLibrary" component={VideoLibraryScreen} options={{ title: "Video Library" }} />
+            <Stack.Screen name="VideoDetail" component={VideoDetailScreen} options={{ title: "Merged Video" }} />
           </>
         )}
       </Stack.Navigator>
