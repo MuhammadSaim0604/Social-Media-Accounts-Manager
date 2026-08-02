@@ -1,5 +1,7 @@
 # ContentPro — Content Production Management System
 
+![ContentPro App](./assets/frame.png)
+
 A system for reviewing, arranging, and merging AI-generated short-form video shots.
 
 ## Structure
@@ -7,7 +9,7 @@ A system for reviewing, arranging, and merging AI-generated short-form video sho
 ```
 /
 ├── server/     Express + TypeScript + Prisma (SQLite) + FFmpeg
-└── app/        React Native Expo (SDK 52) + NativeWind + Zustand
+└── new-app/    React Native Expo (SDK 52) + NativeWind + Zustand
 ```
 
 ## Quick Start
